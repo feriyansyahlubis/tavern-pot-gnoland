@@ -2,10 +2,17 @@
 //
 // Reads live realm state from the Onyx testnet RPC with the public
 // ABCI queries every Gno node serves:
-//   /vm/qrender  data = "<realm path>\n<render path>"   -> Render() markdown
-//   /vm/qeval    data = "<realm path>.<Expr>(...)"      -> value, printed
+//   /vm/qrender  data = "<realm>:<render path>"  -> Render() markdown
+//   /vm/qeval    data = "<realm>.<Expr>(...)"     -> value, printed
 // and builds exact `gnokey maketx call` commands for the player to run
 // (or send via Adena when the extension is present).
+//
+// Query format, verified against a local gnodev node (Gno v1.8.1,
+// 7 Des 2026): the `path` query param is the JSON string "vm/qrender"
+// (NO leading slash — "/vm/qrender" makes the node's vm handler panic);
+// qrender data uses a COLON ("<realm>:" for home, "<realm>:<id>" for a
+// circle), never a newline; and on the vm/ module paths the result sits
+// in response.ResponseBase.Data (base64), NOT in response.value (null).
 //
 // Configure with a query param, e.g.:
 //   index.html?realm=gno.land/r/g1abc.../tavernpot
@@ -51,11 +58,19 @@ async function rpcQuery(path, data) {
   const json = await res.json();
   const resp = json.result && json.result.response;
   if (!resp) throw new Error("unexpected RPC response");
+  // Module paths (vm/, auth/, bank/) report errors and carry their result
+  // in response.ResponseBase, not in the top-level value/code fields
+  // (response.value stays null there — see docs/resources/rpc-endpoints.md).
+  const base = resp.ResponseBase || {};
+  if (base.Error) {
+    throw new Error("node error: " + (base.Log || "query failed").split("\n")[0]);
+  }
   if (resp.code && resp.code !== 0) {
     throw new Error((resp.log || "query failed") + " (code " + resp.code + ")");
   }
-  if (!resp.value) return "";
-  return b64ToText(resp.value);
+  const value = base.Data || resp.value;
+  if (!value) return "";
+  return b64ToText(value);
 }
 
 function escapeHtml(s) {
@@ -146,7 +161,7 @@ async function loadCircles() {
     return;
   }
   try {
-    const home = await rpcQuery("/vm/qrender", REALM + "\n");
+    const home = await rpcQuery("vm/qrender", REALM + ":");
     const rows = parseHomeTable(home);
     if (rows.length === 0) {
       $("circles").innerHTML = "<p class=\"muted\">No circles yet — be the first to start one (see “Play” below).</p>";
@@ -167,7 +182,7 @@ async function loadCircles() {
     }
     // Best-effort liveness: how many circles exist on-chain.
     try {
-      const count = await rpcQuery("/vm/qeval", REALM + ".CircleCount()");
+      const count = await rpcQuery("vm/qeval", REALM + ".CircleCount()");
       statusEl.textContent = "Live on Onyx testnet (" + REALM + ") — " +
         count.trim() + " circle(s) on-chain.";
     } catch (e) {
@@ -188,7 +203,7 @@ async function showDetail(id) {
   $("circle-id").value = id;
   buildCommand();
   try {
-    const md = await rpcQuery("/vm/qrender", REALM + "\n:" + id);
+    const md = await rpcQuery("vm/qrender", REALM + ":" + id);
     $("detail").innerHTML = renderMarkdown(md);
   } catch (e) {
     $("detail").innerHTML = "<p class=\"muted\">Could not load circle " + escapeHtml(id) +

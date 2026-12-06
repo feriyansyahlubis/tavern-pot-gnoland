@@ -1,7 +1,8 @@
 # VERIFICATION — Tavern Pot
 
 **Tanggal verifikasi terakhir:** 7 Des 2026 · Gno v1.8.1 · Go 1.23.4
-**Commit yang diverifikasi:** `88b560f` + perubahan top-3 (belum di-commit — lihat §5).
+**Commit yang diverifikasi:** `efffd3f` (commit top-3, 7 Des 2026) + commit
+perbaikan `web/app.js` §6 (di-push bersama pembaruan dokumen ini).
 
 ## 1. Unit tests — 12/12 PASS
 
@@ -58,14 +59,30 @@ tidak disentuh). Re-run e2e tetap wajib sebelum submit final.
 
 - `node --check web/app.js` → **OK** (sintaks JS valid).
 - Parser HTML atas `web/index.html` → **tidak ada tag yang tidak tertutup**.
-- **BELUM tervalidasi terhadap chain live**: format query RPC
-  (`/vm/qrender` dengan data `"<realm>\n<render-path>"`, `/vm/qeval` dengan
-  data `"<realm>.CircleCount()"`) ditulis mengikuti konvensi Gno yang dipakai
-  entri pembanding, tapi belum dibuktikan dengan `curl` ke `gnodev` lokal
-  maupun Onyx — validasi itu terblokir (§5). **Wajib divalidasi setelah deploy:**
-  buka `web/index.html?realm=gno.land/r/<deployer>/tavernpot` dan pastikan
-  daftar circle tampil; bila format query salah, perbaiki `rpcQuery()` di
-  `web/app.js` dan catat format yang benar di sini.
+- **TERVALIDASI terhadap gnodev lokal 7 Des 2026 (sesi commit ini)** — dan
+  validasi itu menemukan format query RPC di `web/app.js` **SALAH** (3 bug,
+  diperbaiki di commit yang sama dengan pembaruan dokumen ini — lihat §6):
+  1. path query harus `"vm/qrender"` / `"vm/qeval"` **tanpa** leading slash
+     (`"/vm/..."` membuat vm handler node panic `should not happen`);
+  2. data qrender harus `"<realm>:<path>"` (`"<realm>:"` home,
+     `"<realm>:<id>"` detail) — format `"<realm>\n..."` ditolak node
+     (`expected <pkgpath>:<path> syntax in query input data`);
+  3. hasil query modul `vm/` ada di `response.ResponseBase.Data` (base64),
+     BUKAN `response.value` (selalu `null` di path modul) — dan error ada di
+     `ResponseBase.Error`/`Log`, bukan `resp.code`.
+  Setelah perbaikan, harness Node yang mengekstrak fungsi `rpcQuery` /
+  `parseHomeTable` verbatim dari `web/app.js` dan memanggilnya persis seperti
+  halaman (RPC diarahkan ke gnodev lokal) **PASS**: home me-render 2 circle
+  (pot 4.000 / 3.000 ugnot), `parseHomeTable` mem-parse 2 baris 8 kolom,
+  detail `:2` memuat `Pots paid so far: 1 (total 3000 ugnot)` + baris
+  defaulter expelled, `CircleCount()` = `(2 int)`, `RoundDeadline(2)` =
+  `(188 int64)`, `BlocksRemaining(2)` = `(0 int64)` (deadline sudah lewat —
+  clamp ke 0 benar).
+- **BELUM tervalidasi terhadap chain live Onyx**: realm belum di-deploy
+  (faucet = blocker manusia, §5 DEPLOY.md). Setelah deploy, buka
+  `web/index.html?realm=gno.land/r/<deployer>/tavernpot` dan pastikan daftar
+  circle tampil; format query di atas sudah terbukti benar di gnodev lokal,
+  jadi yang tersisa hanya membuktikan RPC Onyx merespons sama.
 - Tombol "Send via Adena" hanya aktif bila `window.adena` ada; tanpa wallet,
   alur utama adalah copy-command `gnokey` — alur itu tidak butuh wallet dan
   tidak menyimpan key apa pun.
@@ -102,3 +119,41 @@ Dampak konkret pada tugas ini (STOP, tidak dipaksa):
 `_scratch/` sendiri sudah ada di `.gitignore` repo (tidak ikut ter-commit).
 Tidak ada wallet yang diubah, akun yang dibuat, fee yang dibayar, faucet
 yang diklaim, atau `.env`/API key yang disentuh dalam sesi ini.
+
+## 6. Verifikasi ulang dari checkout bersih + re-run e2e (7 Des 2026, sesi commit)
+
+Go-ahead user "Gas, lanjut commit + push CMC, Gnome, dan Aevum" membuka blokir
+§5. Commit top-3 masuk sebagai `efffd3f` dan ter-push ke
+`feriyansyahlubis/tavern-pot-gnoland` (terverifikasi di halaman Commits GitHub).
+Catatan: `../leaderboard-top3.md` dan `../top3-dissection.md` berada DI LUAR
+repo git ini (direktori induk bukan repo) sehingga tidak bisa di-commit ke
+repo ini; keduanya tetap ada di working tree lokal.
+
+Verifikasi dilakukan TANPA menyentuh `_scratch/gno-src` yang ter-flag: toolchain
+Gno v1.8.1 bersih diunduh dari GitHub releases + source tarball v1.8.1 ke
+`/tmp/gno-clean` (binary `gno`/`gnodev`/`gnokey` + `GNOROOT` dari tarball),
+repo di-clone segar ke `/tmp/tavern-clean` (HEAD `efffd3f`, working tree bersih).
+
+- `gno test ./...` dari checkout bersih: **12/12 PASS** (`ok . 12.02s`),
+  termasuk 4 test baru (`TestPenalizeGuards`, `TestDoubleClaimAndPostFinish`,
+  `TestTopUpGuards`, `TestViewHelpers`).
+- `gno fmt -diff ./...` → no diff; `gno lint ./...` → no output (bersih).
+- Re-run e2e di `gnodev` lokal (4 key lokal baru, saldo 1.000.000.000 ugnot
+  tiap akun via `-add-account`): **semua jalur uang terulang persis seperti
+  §3.** Circle 1 "Arisan Warung": create → 3 join → 4 contribute → `ClaimPot`
+  membayar **4.000 ugnot** (render: `Pots paid so far: 1 (total 4000 ugnot)`).
+  Circle 2 "Penalty Test": `Penalize` dini DITOLAK, setelah deadline (10 blok)
+  defaulter di-expel (deposit 0, defaults 1, active: no) dan `ClaimPot`
+  membayar **3.000 ugnot**. View function baru: `RoundDeadline(1)` = 137,
+  `BlocksRemaining(1)` = 59 → 1 → 0 mengikuti berjalannya blok (clamp benar),
+  `PotAmount(1)` = 4000, `CurrentRecipient(1)` = member #2. gnoweb lokal
+  (`:8888/r/tavernpot`) me-render daftar + detail dengan benar (HTTP 200).
+- Validasi format query RPC `web/` terhadap gnodev lokal: menemukan **3 bug**
+  di `web/app.js` (format lama tidak pernah bisa menampilkan apa pun — lihat
+  §4), diperbaiki dan divalidasi dengan harness Node (fungsi verbatim dari
+  file hasil edit, RPC ke gnodev lokal): **HARNESS PASS** semua cek. Perbaikan
+  hanya menyentuh `web/app.js` (realm tidak diubah); `node --check` OK.
+- Yang masih tertahan: **deploy ke Onyx + validasi live** — butuh 100 GNOT
+  testnet dari faucet (hCaptcha, langkah manusia, DEPLOY.md §2). Tanpa itu
+  tidak ada yang bisa di-submit ke DoraHacks; repo + verifikasi lokal sudah
+  siap.
