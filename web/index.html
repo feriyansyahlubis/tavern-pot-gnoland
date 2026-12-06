@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tavern Pot — Rotating Savings Circles (Arisan) on Gno.land</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header>
+  <h1>&#127866; Tavern Pot</h1>
+  <p class="tagline">Rotating savings circles (arisan) on Gno.land — the realm enforces
+  contributions, the payout order, and the penalty for skipping out.</p>
+  <p class="links">
+    <a id="gnoweb-link" href="#" target="_blank" rel="noopener">View on gnoweb</a> &middot;
+    <a href="https://github.com/feriyansyahlubis/tavern-pot-gnoland" target="_blank" rel="noopener">GitHub repo</a> &middot;
+    <a href="https://faucet.gno.land" target="_blank" rel="noopener">Onyx faucet (test GNOT)</a>
+  </p>
+</header>
+
+<main>
+  <section id="status" class="card" aria-live="polite">
+    <p id="status-text">Connecting to Onyx testnet&hellip;</p>
+  </section>
+
+  <section class="card">
+    <h2>Circles</h2>
+    <div id="circles"><p class="muted">Loading&hellip;</p></div>
+  </section>
+
+  <section class="card" id="detail-card" hidden>
+    <h2 id="detail-title">Circle</h2>
+    <div id="detail"></div>
+  </section>
+
+  <section class="card">
+    <h2>Play — build your transaction</h2>
+    <p class="muted">This page never holds keys. It reads the chain and builds the exact
+    <code>gnokey</code> command for your action — you run it in your own terminal
+    (or send it via Adena if the wallet is present).</p>
+    <label>Your g1 address
+      <input id="my-address" type="text" placeholder="g1..." autocomplete="off" spellcheck="false">
+    </label>
+    <label>Circle id
+      <input id="circle-id" type="number" min="1" value="1">
+    </label>
+    <label>Action
+      <select id="action">
+        <option value="JoinCircle">JoinCircle — lock the deposit</option>
+        <option value="Contribute" selected>Contribute — pay this round</option>
+        <option value="ClaimPot">ClaimPot — take the pot (recipient only)</option>
+        <option value="Penalize">Penalize — seize a defaulter's deposit (after deadline)</option>
+        <option value="TopUpDeposit">TopUpDeposit — add to your deposit</option>
+        <option value="WithdrawDeposit">WithdrawDeposit — get your deposit back</option>
+        <option value="CreateCircle">CreateCircle — start a new circle</option>
+      </select>
+    </label>
+    <div id="extra-fields"></div>
+    <pre id="command" class="command"></pre>
+    <div class="row">
+      <button id="copy-btn" type="button">Copy command</button>
+      <button id="adena-btn" type="button" disabled title="Needs the Adena wallet extension">Send via Adena</button>
+    </div>
+    <p id="adena-note" class="muted">Adena wallet not detected — copy the command and run it with
+    <code>gnokey</code> instead.</p>
+  </section>
+
+  <section class="card">
+    <h2>How arisan works</h2>
+    <ol>
+      <li><strong>Create</strong> — anyone creates a circle: name, contribution per round,
+        security deposit, round length (blocks), group size (2–12). The creator locks
+        the deposit and becomes member #1.</li>
+      <li><strong>Join</strong> — others join by locking the same deposit. When the last
+        seat is taken, the circle activates and round 1 starts.</li>
+      <li><strong>Contribute</strong> — every round, every active member contributes the
+        fixed amount — including the member who takes the pot that round.</li>
+      <li><strong>Claim</strong> — once everyone has settled the round, the recipient
+        (first member in join order who hasn't taken the pot yet) claims the whole pot.</li>
+      <li><strong>Penalize</strong> — if someone misses the deadline, anyone may penalize
+        them: their deposit is seized to cover the missing contribution, so the round
+        still completes. A member whose deposit falls below one contribution is expelled
+        and loses their future turn.</li>
+      <li><strong>Finish</strong> — once every active member has taken the pot once, the
+        circle finishes and each member withdraws their remaining deposit.</li>
+    </ol>
+  </section>
+</main>
+
+<footer>
+  <p class="muted">Tavern Pot — Gnome Tavern Hackathon (Gno.land &times; DoraHacks).
+  Testnet only (Onyx, <code>onyx-1</code>). 1 GNOT = 1,000,000 ugnot.
+  No backend, no keys stored: this page only reads the public RPC.</p>
+</footer>
+
+<script src="app.js"></script>
+</body>
+</html>

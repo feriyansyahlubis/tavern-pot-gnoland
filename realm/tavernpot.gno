@@ -45,12 +45,12 @@ const (
 
 // Limits chosen so a circle stays small, legible and cheap to run.
 const (
-	minMembers     = 2
-	maxMembersCap  = 12
-	minContribution = 1000 // ugnot; avoids dust circles
-	minRoundLength = 10    // blocks
-	maxRoundLength = 100000 // blocks (~6 days at ~5s/block)
-	maxNameLen     = 64
+	minMembers      = 2
+	maxMembersCap   = 12
+	minContribution = 1000   // ugnot; avoids dust circles
+	minRoundLength  = 10     // blocks
+	maxRoundLength  = 100000 // blocks (~6 days at ~5s/block)
+	maxNameLen      = 64
 )
 
 // Circle is one rotating savings circle.
@@ -69,8 +69,8 @@ type Circle struct {
 	Received      []bool    // has taken the pot, parallel to Members
 	PaidThisRound []bool    // settled (contributed or penalized) this round
 	Active        []bool    // false once expelled
-	CurrentRound  int   // 1-based
-	RoundStart    int64 // block height the current round started at
+	CurrentRound  int       // 1-based
+	RoundStart    int64     // block height the current round started at
 	PotsPaid      int
 	TotalPaidOut  int64
 }
@@ -372,6 +372,31 @@ func PotAmount(id int) int64 {
 	return int64(activeCount(c)) * c.Contribution
 }
 
+// RoundDeadline returns the block height at which the current round ends,
+// or 0 if the circle is not active. Other realms and off-chain readers can
+// use it (with BlocksRemaining) without parsing Render output.
+func RoundDeadline(id int) int64 {
+	c := mustGetCircle(id)
+	if c.Status != statusActive {
+		return 0
+	}
+	return c.RoundStart + c.RoundLength
+}
+
+// BlocksRemaining returns how many blocks are left in the current round
+// (0 once the deadline has passed, or when the circle is not active).
+func BlocksRemaining(id int) int64 {
+	c := mustGetCircle(id)
+	if c.Status != statusActive {
+		return 0
+	}
+	left := c.RoundStart + c.RoundLength - runtime.ChainHeight()
+	if left < 0 {
+		return 0
+	}
+	return left
+}
+
 // CurrentRecipient returns the address that takes the pot this round.
 func CurrentRecipient(id int) (address, bool) {
 	c := mustGetCircle(id)
@@ -414,7 +439,7 @@ func renderHome() string {
 		b.WriteString("_No circles yet — be the first to start one!_\n")
 		return b.String()
 	}
-	b.WriteString("| ID | Name | Contribution | Members | Round | Status |\n|---:|---|---|---:|---:|---|\n")
+	b.WriteString("| ID | Name | Contribution | Members | Round | Pot | Pots paid | Status |\n|---:|---|---|---:|---:|---:|---:|---|\n")
 	for _, c := range circles {
 		b.WriteString("| " + strconv.Itoa(c.ID) + " | [" + c.Name + "](" + webPrefix() + ":" + strconv.Itoa(c.ID) + ") | " + strconv.FormatInt(c.Contribution, 10) + " ugnot | " + strconv.Itoa(len(c.Members)) + "/" + strconv.Itoa(c.MaxMembers) + " | ")
 		if c.Status == statusActive {
@@ -422,7 +447,13 @@ func renderHome() string {
 		} else {
 			b.WriteString("—")
 		}
-		b.WriteString(" | " + c.Status + " |\n")
+		b.WriteString(" | ")
+		if c.Status == statusActive {
+			b.WriteString(strconv.FormatInt(PotAmount(c.ID), 10) + " ugnot")
+		} else {
+			b.WriteString("—")
+		}
+		b.WriteString(" | " + strconv.Itoa(c.PotsPaid) + " | " + c.Status + " |\n")
 	}
 	return b.String()
 }
@@ -439,6 +470,7 @@ func renderCircle(c *Circle) string {
 	if c.Status == statusActive {
 		recipient, _ := currentRecipient(c)
 		b.WriteString("- **Current round:** " + strconv.Itoa(c.CurrentRound) + " (started at height " + strconv.FormatInt(c.RoundStart, 10) + ", deadline at height " + strconv.FormatInt(c.RoundStart+c.RoundLength, 10) + ")\n")
+		b.WriteString("- **Deadline:** " + strconv.FormatInt(BlocksRemaining(c.ID), 10) + " blocks left — after that, anyone may `Penalize` members who have not contributed\n")
 		b.WriteString("- **Next to take the pot:** `" + recipient.String() + "`\n")
 	}
 	b.WriteString("\n## Members (payout order)\n\n")

@@ -401,6 +401,117 @@ func TestWithdrawLockedWhileActive(cur realm, t *testing.T) {
 	mustPanicMsg(t, cur, "locked until the circle finishes", func(cur realm) { WithdrawDeposit(cur, id) })
 }
 
+func TestPenalizeGuards(cur realm, t *testing.T) {
+	id := setupCircle(cur, t)
+
+	// Penalizing a non-member is rejected (after the deadline).
+	testing.SkipHeights(testRoundLen + 1)
+	testing.SetRealm(testing.NewUserRealm(taddr("alice")))
+	mustPanicMsg(t, cur, "not an active member", func(cur realm) { Penalize(cur, id, taddr("erin")) })
+
+	// Penalizing a member who already settled this round is rejected.
+	testing.SetRealm(testing.NewUserRealm(taddr("alice")))
+	send(testContribution)
+	Contribute(cross(cur), id)
+	clearSend()
+	mustPanicMsg(t, cur, "already settled", func(cur realm) { Penalize(cur, id, taddr("alice")) })
+
+	// Penalizing a member who defaulted works once, then they are expelled
+	// and no longer active — a second penalty is rejected as non-active.
+	testing.SetRealm(testing.NewUserRealm(taddr("bob")))
+	Penalize(cross(cur), id, taddr("dave"))
+	mustPanicMsg(t, cur, "not an active member", func(cur realm) { Penalize(cur, id, taddr("dave")) })
+}
+
+func TestDoubleClaimAndPostFinish(cur realm, t *testing.T) {
+	id := setupCircle(cur, t)
+	members := []string{"alice", "bob", "carol", "dave"}
+
+	// A claim cannot be repeated in the same round: after round 1 is
+	// claimed, the next recipient is bob, not alice.
+	contributeAll(cur, id, members)
+	testing.SetRealm(testing.NewUserRealm(taddr("alice")))
+	ClaimPot(cross(cur), id)
+	mustPanicMsg(t, cur, "only the round recipient", func(cur realm) { ClaimPot(cur, id) })
+
+	// Run the remaining rounds to finish the circle.
+	for _, recipient := range []string{"bob", "carol", "dave"} {
+		contributeAll(cur, id, members)
+		testing.SetRealm(testing.NewUserRealm(taddr(recipient)))
+		ClaimPot(cross(cur), id)
+	}
+	c := mustGetCircle(id)
+	checkEqStr(t, statusFinished, c.Status, "circle should be finished")
+
+	// Every state-changing call is rejected on a finished circle.
+	testing.SetRealm(testing.NewUserRealm(taddr("alice")))
+	send(testContribution)
+	mustPanicMsg(t, cur, "not active", func(cur realm) { Contribute(cur, id) })
+	clearSend()
+	mustPanicMsg(t, cur, "not active", func(cur realm) { ClaimPot(cur, id) })
+	mustPanicMsg(t, cur, "not active", func(cur realm) { Penalize(cur, id, taddr("bob")) })
+	send(testDeposit)
+	mustPanicMsg(t, cur, "closed", func(cur realm) { TopUpDeposit(cur, id) })
+	clearSend()
+}
+
+func TestTopUpGuards(cur realm, t *testing.T) {
+	id := setupCircle(cur, t)
+
+	// Top-up with no coins attached is rejected.
+	testing.SetRealm(testing.NewUserRealm(taddr("alice")))
+	clearSend()
+	mustPanicMsg(t, cur, "must send ugnot", func(cur realm) { TopUpDeposit(cur, id) })
+
+	// A non-member cannot top up.
+	testing.SetRealm(testing.NewUserRealm(taddr("erin")))
+	send(1000)
+	mustPanicMsg(t, cur, "not an active member", func(cur realm) { TopUpDeposit(cur, id) })
+	clearSend()
+
+	// An expelled member cannot top up.
+	contributeAll(cur, id, []string{"alice", "bob", "carol"})
+	testing.SkipHeights(testRoundLen + 1)
+	testing.SetRealm(testing.NewUserRealm(taddr("alice")))
+	Penalize(cross(cur), id, taddr("dave"))
+	testing.SetRealm(testing.NewUserRealm(taddr("dave")))
+	send(1000)
+	mustPanicMsg(t, cur, "not an active member", func(cur realm) { TopUpDeposit(cur, id) })
+	clearSend()
+}
+
+func TestViewHelpers(cur realm, t *testing.T) {
+	id := setupCircle(cur, t)
+
+	// CircleCount / GetCircle.
+	check(t, CircleCount() == 1, "one circle should exist")
+	check(t, GetCircle(id) != nil, "GetCircle should find the circle")
+	check(t, GetCircle(999) == nil, "GetCircle should return nil for unknown id")
+
+	// Pot and recipient views while active.
+	checkEqInt(t, 4000, PotAmount(id), "pot should be 4 x contribution")
+	recipient, ok := CurrentRecipient(id)
+	check(t, ok && recipient == taddr("alice"), "round 1 recipient should be alice")
+	check(t, RoundDeadline(id) > 0, "round deadline should be set while active")
+	left := BlocksRemaining(id)
+	check(t, left > 0 && left <= testRoundLen, "blocks remaining should be within the round length")
+
+	// A second circle gets the next id and does not disturb the first.
+	testing.SetRealm(testing.NewUserRealm(taddr("erin")))
+	send(testDeposit)
+	id2 := CreateCircle(cross(cur), "Second Pot", testContribution, testDeposit, testRoundLen, 2)
+	clearSend()
+	check(t, id2 == id+1, "second circle id should follow the first")
+	check(t, CircleCount() == 2, "two circles should exist")
+	checkEqInt(t, 0, PotAmount(id2), "a forming circle has no pot yet")
+	checkEqInt(t, 0, RoundDeadline(id2), "a forming circle has no deadline yet")
+	checkEqInt(t, 0, BlocksRemaining(id2), "a forming circle has no blocks remaining")
+
+	// After the deadline passes, BlocksRemaining clamps to 0.
+	testing.SkipHeights(testRoundLen + 1)
+	checkEqInt(t, 0, BlocksRemaining(id), "blocks remaining should clamp to 0 past the deadline")
+}
+
 func TestRender(cur realm, t *testing.T) {
 	id := setupCircle(cur, t)
 	home := Render("")
@@ -413,6 +524,8 @@ func TestRender(cur realm, t *testing.T) {
 	check(t, strings.Contains(detail, "1000 ugnot"), "detail should show the contribution")
 	check(t, strings.Contains(detail, taddr("alice").String()), "detail should list members")
 	check(t, strings.Contains(detail, "Next to take the pot"), "detail should show the next recipient")
+	check(t, strings.Contains(detail, "blocks left"), "detail should show the deadline countdown")
+	check(t, strings.Contains(home, "4000 ugnot"), "home should show the pot of an active circle")
 
 	missing := Render("999")
 	check(t, strings.Contains(missing, "No circle"), "unknown id should render a notice")

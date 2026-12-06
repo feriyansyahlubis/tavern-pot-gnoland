@@ -41,7 +41,6 @@ forming → active → finished
    ↓
 cancelled
 ```
-
 - `forming`: gathering members; deposits locked; leave/cancel allowed.
 - `active`: rounds run; contributions, claims, penalties, top-ups.
 - `finished`: all active members took the pot once; deposits withdrawable.
@@ -62,6 +61,11 @@ cancelled
 | `WithdrawDeposit(id)` | member | Gets remaining deposit back (finished/cancelled/expelled) |
 | `Render(path)` | — | gnoweb UI: `""` lists circles, `":<id>"` shows one circle |
 
+Read-only views (usable by other realms and off-chain readers without
+parsing `Render` output): `CircleCount()`, `GetCircle(id)`, `PotAmount(id)`,
+`CurrentRecipient(id)`, `RoundDeadline(id)`, `BlocksRemaining(id)`,
+`RealmAddress()`.
+
 All payments use the **OriginSend + direct-user-call** pattern from the
 official `atomicswap` example: money is only accepted from a real EOA call,
 so a malicious intermediate realm cannot fake a payment with a "phantom"
@@ -70,20 +74,27 @@ send envelope.
 ## Repository layout
 
 ```
-realm/                  the Gno realm (551 lines) + tests (419 lines)
+realm/                  the Gno realm (551+ lines) + tests (530+ lines)
   gnomod.toml           module = "gno.land/r/tavernpot"
                         (updated to gno.land/r/<deployer>/tavernpot at deploy)
   tavernpot.gno         the realm
-  tavernpot_test.gno    8 tests, stdlib-only (no external gno.land deps)
+  tavernpot_test.gno    12 tests, stdlib-only (no external gno.land deps)
+web/                    static frontend (no build step, no backend, no keys)
+  index.html / styles.css / app.js
+                        reads live state via RPC vm/qrender + vm/qeval,
+                        builds exact gnokey commands (copy) + optional
+                        Adena DoContract; open with
+                        ?realm=gno.land/r/<deployer>/tavernpot
 tools/rpcfwd/           local reverse proxy so gnokey can reach the Onyx
                         RPC from behind a TLS-intercepting egress proxy
 DEPLOY.md               exact deploy steps + connectivity test results
 DEMO.md                 demo-video script / storyboard
+VERIFICATION.md         test/lint/e2e evidence + what is still unverified
 ```
 
 ## Verification (7 Dec 2026)
 
-**Unit tests — 8/8 pass** (`gno test ./...`, Gno v1.8.1, `gno lint` clean):
+**Unit tests — 12/12 pass** (`gno test ./...`, Gno v1.8.1, `gno lint` clean):
 
 | Test | Covers |
 |---|---|
@@ -94,7 +105,14 @@ DEMO.md                 demo-video script / storyboard
 | `TestTopUpSecondChance` | 2× deposit survives one default, top-up restores it |
 | `TestLeaveAndCancel` | leave/cancel refunds, creator-only cancel |
 | `TestWithdrawLockedWhileActive` | deposits locked until finish |
-| `TestRender` | home + detail pages |
+| `TestPenalizeGuards` | penalize non-member / already-settled / expelled member |
+| `TestDoubleClaimAndPostFinish` | no double claim in a round; all state calls rejected after finish |
+| `TestTopUpGuards` | zero-send top-up, non-member top-up, expelled top-up |
+| `TestViewHelpers` | CircleCount/GetCircle, PotAmount, CurrentRecipient, RoundDeadline, BlocksRemaining (incl. clamp to 0), second circle |
+| `TestRender` | home + detail pages, deadline countdown, pot column |
+
+Full evidence, including what is still unverified, in
+[VERIFICATION.md](VERIFICATION.md).
 
 **End-to-end on a real node (`gnodev`, Gno v1.8.1) — all green:**
 `CreateCircle` → 3× `JoinCircle` → 4× `Contribute` → `ClaimPot` paid
@@ -114,6 +132,24 @@ proven to work from this machine.
 
 - **Testnet:** _pending faucet_ — see [DEPLOY.md](DEPLOY.md)
 - **gnoweb (after deploy):** `https://latest.testnets.gno.land/r/<deployer>/tavernpot`
+- **Web frontend (after deploy):** open `web/index.html` with
+  `?realm=gno.land/r/<deployer>/tavernpot` — it reads the live realm via the
+  public Onyx RPC and builds the exact `gnokey` command for each action.
+  (Not yet validated against a live chain — see [VERIFICATION.md](VERIFICATION.md) §4.)
+
+## How this entry measures against the judging criteria
+
+| Criterion (weight) | How Tavern Pot answers it |
+|---|---|
+| Technical quality (40%) | Small auditable realm (one file); 12/12 tests covering every money path incl. penalty/expulsion; e2e on a real node with exact payouts (4,000 / 3,000 ugnot); OriginSend + direct-user-call payment security; read-only views so other realms can compose on top. |
+| User appeal (20%) | Arisan is understood in one sentence; gnoweb Render with pot/deadline/member tables + static web frontend with a command builder. |
+| Creativity (20%) | Rotating savings circle — no other entry in this hackathon touches it (the field is boards, escrow clones, prediction markets, and games); real social finance, not a demo toy. |
+| Documentation & demo (20%) | README + DEPLOY.md + DEMO.md (12-shot script) + VERIFICATION.md; demo video pending deploy (human step). |
+| **Not a clone** | Unlike group-tab entries (TabTally, GnoTab — debt ledgers + settlement), Tavern Pot enforces **rotation + penalties + expulsion** automatically. Unlike the tavern game entry, real GNOT moves. |
+
+Top-3 reference bar and the full gap analysis:
+`../leaderboard-top3.md` and `../top3-dissection.md` (event folder).
+Re-check the leaderboard again near the deadline (~16 Dec).
 
 ## Built with
 

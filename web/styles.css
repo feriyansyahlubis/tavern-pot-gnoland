@@ -1,0 +1,53 @@
+:root { color-scheme: light dark; }
+* { box-sizing: border-box; }
+body {
+  margin: 0 auto; max-width: 860px; padding: 1rem 1.25rem 3rem;
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif; line-height: 1.55;
+  background: #fdf8ef; color: #241d12;
+}
+@media (prefers-color-scheme: dark) {
+  body { background: #171310; color: #f0e8da; }
+  .card { background: #221c17; border-color: #4a3d2c; }
+  input, select { background: #171310; color: #f0e8da; border-color: #4a3d2c; }
+  .command { background: #100d0a; }
+  a { color: #ffcf7d; }
+}
+header h1 { margin: 0.2rem 0; }
+.tagline { font-size: 1.05rem; margin: 0.2rem 0 0.6rem; }
+.links { margin: 0 0 1rem; }
+a { color: #8a5a00; }
+.card {
+  background: #fffdf8; border: 1px solid #e0d3b8; border-radius: 10px;
+  padding: 1rem 1.25rem; margin: 1rem 0;
+}
+.card h2 { margin-top: 0; }
+.muted { color: #6b5d45; font-size: 0.92rem; }
+@media (prefers-color-scheme: dark) { .muted { color: #b3a586; } }
+table { border-collapse: collapse; width: 100%; margin: 0.5rem 0; font-size: 0.95rem; }
+th, td { border: 1px solid #d8c9a8; padding: 0.35rem 0.5rem; text-align: left; }
+@media (prefers-color-scheme: dark) { th, td { border-color: #4a3d2c; } }
+th { background: #f3e8cf; }
+@media (prefers-color-scheme: dark) { th { background: #2c241b; } }
+td.num, th.num { text-align: right; }
+code { background: #f3e8cf; padding: 0.05rem 0.3rem; border-radius: 4px; font-size: 0.9em; }
+@media (prefers-color-scheme: dark) { code { background: #2c241b; } }
+label { display: block; margin: 0.6rem 0; font-weight: 600; }
+input, select {
+  display: block; width: 100%; margin-top: 0.25rem; padding: 0.5rem;
+  border: 1px solid #c9b78f; border-radius: 6px; font: inherit; background: #fff;
+}
+.command {
+  background: #241d12; color: #ffe9bd; padding: 0.8rem; border-radius: 8px;
+  overflow-x: auto; white-space: pre-wrap; word-break: break-word; font-size: 0.9rem;
+}
+.row { display: flex; gap: 0.6rem; flex-wrap: wrap; margin-top: 0.6rem; }
+button {
+  padding: 0.55rem 1rem; border-radius: 8px; border: 1px solid #8a5a00;
+  background: #8a5a00; color: #fff; font: inherit; cursor: pointer;
+}
+button:disabled { opacity: 0.45; cursor: not-allowed; }
+button.secondary { background: transparent; color: inherit; }
+.circle-row { cursor: pointer; }
+.circle-row:hover td { background: #f3e8cf; }
+@media (prefers-color-scheme: dark) { .circle-row:hover td { background: #2c241b; } }
+footer { margin-top: 2rem; }
