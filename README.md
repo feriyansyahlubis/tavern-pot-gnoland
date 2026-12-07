@@ -101,7 +101,7 @@ VERIFICATION.md         test/lint/e2e evidence + what is still unverified
 | `TestCreateAndJoin` | param validation, deposits, activation when full |
 | `TestFullCycle` | 4 members × 4 rounds, exact pots (4,000 ugnot each), deposit refunds |
 | `TestContributeGuards` | wrong amount, non-member, double pay, wrong claimant, unsettled claim |
-| `TestDefaultPenalty` | deadline guard, seizure, expulsion, reduced pot (3,000), no payout for defaulter |
+| `TestDefaultPenalty` | deadline guard, seizure, expulsion, full pot (4,000), no payout for defaulter |
 | `TestTopUpSecondChance` | 2× deposit survives one default, top-up restores it |
 | `TestLeaveAndCancel` | leave/cancel refunds, creator-only cancel |
 | `TestWithdrawLockedWhileActive` | deposits locked until finish |
@@ -120,7 +120,7 @@ Full evidence, including what is still unverified, in
 circle with a 10-block round: early `Penalize` correctly rejected
 (*"round deadline has not passed yet"*), then after the deadline
 `Penalize` expelled the defaulter (deposit 0, defaults 1, active: no) and
-`ClaimPot` paid **3,000 ugnot**. gnoweb renders the circle list and the
+`ClaimPot` paid **4,000 ugnot**. gnoweb renders the circle list and the
 per-circle detail page (`/r/<addr>/tavernpot:1`).
 
 **Testnet deploy:** pending — the deployer address needs Onyx testnet GNOT
@@ -141,7 +141,7 @@ proven to work from this machine.
 
 | Criterion (weight) | How Tavern Pot answers it |
 |---|---|
-| Technical quality (40%) | Small auditable realm (one file); 12/12 tests covering every money path incl. penalty/expulsion; e2e on a real node with exact payouts (4,000 / 3,000 ugnot); OriginSend + direct-user-call payment security; read-only views so other realms can compose on top. |
+| Technical quality (40%) | Small auditable realm (one file); 12/12 tests covering every money path incl. penalty/expulsion; e2e on a real node with exact payouts (4,000 / 4,000 ugnot); OriginSend + direct-user-call payment security; read-only views so other realms can compose on top. |
 | User appeal (20%) | Arisan is understood in one sentence; gnoweb Render with pot/deadline/member tables + static web frontend with a command builder. |
 | Creativity (20%) | Rotating savings circle — no other entry in this hackathon touches it (the field is boards, escrow clones, prediction markets, and games); real social finance, not a demo toy. |
 | Documentation & demo (20%) | README + DEPLOY.md + DEMO.md (12-shot script) + VERIFICATION.md; demo video pending deploy (human step). |

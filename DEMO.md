@@ -48,7 +48,7 @@ submission video.
   anyone runs `Penalize 1 <defaulter>` — it succeeds.
 - Refresh the detail page: defaulter shows **Deposit 0, Defaults 1,
   Active: no**; the round still completes and the recipient claims
-  **3,000 ugnot** (3 active members × 1,000).
+  **4,000 ugnot** (3 active members × 1,000 + seized deposit 1,000).
 - Narration/text:
   > "The deposit covered the missing contribution, so the round still
   > paid in full — and the defaulter lost their turn. That is the whole
@@ -70,7 +70,7 @@ submission video.
 - [ ] 1:20 recipient balance +4,000 ugnot
 - [ ] 1:35 early `Penalize` fails (deadline guard)
 - [ ] 1:55 `Penalize` succeeds after deadline
-- [ ] 2:05 detail page: defaulter expelled, pot 3,000
+- [ ] 2:05 detail page: defaulter expelled, pot 4,000
 - [ ] 2:25 GitHub repo + `gno test` output
 
 ## Notes

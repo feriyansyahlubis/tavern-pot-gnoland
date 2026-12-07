@@ -269,12 +269,12 @@ func TestDefaultPenalty(cur realm, t *testing.T) {
 	check(t, c.Defaults[daveIdx] == 1, "dave should have 1 default")
 	check(t, c.PaidThisRound[daveIdx], "dave should count as settled for the round")
 
-	// The round still completes and the recipient gets the FULL pot for
-	// the remaining active members (3 x contribution).
+	// The round still completes and the recipient gets the FULL pot:
+	// 3 contributions + dave's seized deposit = 4 x contribution.
 	testing.SetRealm(testing.NewUserRealm(taddr("alice")))
 	before := bal(taddr("alice"))
 	ClaimPot(cross(cur), id)
-	checkEqInt(t, 3000, bal(taddr("alice"))-before, "pot should be 3 x contribution after expulsion")
+	checkEqInt(t, 4000, bal(taddr("alice"))-before, "pot should be 4 x contribution after expulsion (seized deposit covers dave)")
 
 	// Dave can never take a pot: rounds 2 and 3 go to bob and carol.
 	contributeAll(cur, id, []string{"alice", "bob", "carol"})
@@ -529,4 +529,134 @@ func TestRender(cur realm, t *testing.T) {
 
 	missing := Render("999")
 	check(t, strings.Contains(missing, "No circle"), "unknown id should render a notice")
+}
+
+// ---------------------------------------------------------------------------
+// Audit PoC tests (skill-application audit, 7 Des 2026). Each test asserts
+// the FIXED behavior, so it FAILS on the pre-fix code (red) and PASSES
+// after the fix (green).
+// ---------------------------------------------------------------------------
+
+// AUDIT-1 (accounting desync): a penalized member's seized deposit must
+// cover their missing contribution, so the round recipient still gets the
+// FULL pot (see the realm header comment: "the recipient still gets a full
+// pot"). Pre-fix the pot shrinks to 3x and the seized 1000 ugnot is locked
+// in the realm forever with no liability backing it.
+func TestAuditExpelledPotCoversDefault(cur realm, t *testing.T) {
+	id := setupCircle(cur, t)
+
+	// Round 1: dave defaults; penalize + expel him after the deadline.
+	contributeAll(cur, id, []string{"alice", "bob", "carol"})
+	testing.SkipHeights(testRoundLen + 1)
+	testing.SetRealm(testing.NewUserRealm(taddr("alice")))
+	Penalize(cross(cur), id, taddr("dave"))
+
+	// Alice claims: full pot of 4 x contribution (3 paid + 1 covered by
+	// dave's seized deposit), not the shrunken 3 x pot.
+	testing.SetRealm(testing.NewUserRealm(taddr("alice")))
+	before := bal(taddr("alice"))
+	ClaimPot(cross(cur), id)
+	checkEqInt(t, 4000, bal(taddr("alice"))-before, "pot should be 4 x contribution: seized deposit covers the default")
+
+	// Rounds 2-3 go to bob and carol (3 x contribution each).
+	contributeAll(cur, id, []string{"alice", "bob", "carol"})
+	testing.SetRealm(testing.NewUserRealm(taddr("bob")))
+	ClaimPot(cross(cur), id)
+	contributeAll(cur, id, []string{"alice", "bob", "carol"})
+	testing.SetRealm(testing.NewUserRealm(taddr("carol")))
+	ClaimPot(cross(cur), id)
+
+	// Everyone withdraws their deposit back.
+	for _, name := range []string{"alice", "bob", "carol"} {
+		testing.SetRealm(testing.NewUserRealm(taddr(name)))
+		WithdrawDeposit(cross(cur), id)
+	}
+
+	// Final receipts: alice 4000 pot + 1000 deposit; bob/carol 3000 + 1000.
+	checkEqInt(t, 5000, bal(taddr("alice")), "alice should have received full pot + deposit")
+	checkEqInt(t, 4000, bal(taddr("bob")), "bob should have received pot + deposit")
+	checkEqInt(t, 4000, bal(taddr("carol")), "carol should have received pot + deposit")
+	checkEqInt(t, 0, bal(taddr("dave")), "dave should end with zero balance")
+}
+
+// AUDIT-2 (stranded round funds): when the LAST recipient defaults in the
+// final round, Penalize finishes the circle — but the honest members'
+// contributions for that round were already paid in and no pot is ever
+// paid. Pre-fix those funds (3000 ugnot in a 4-member circle) are locked
+// in the realm forever. They must be refunded to the contributors.
+func TestAuditFinalRoundDefaultRefunds(cur realm, t *testing.T) {
+	id := setupCircle(cur, t)
+	members := []string{"alice", "bob", "carol", "dave"}
+
+	// Rounds 1-3 run cleanly to alice, bob, carol.
+	for _, recipient := range []string{"alice", "bob", "carol"} {
+		contributeAll(cur, id, members)
+		testing.SetRealm(testing.NewUserRealm(taddr(recipient)))
+		ClaimPot(cross(cur), id)
+	}
+	// Round 4 (dave's turn): alice, bob, carol contribute; dave defaults.
+	contributeAll(cur, id, []string{"alice", "bob", "carol"})
+	testing.SkipHeights(testRoundLen + 1)
+	testing.SetRealm(testing.NewUserRealm(taddr("alice")))
+	Penalize(cross(cur), id, taddr("dave"))
+	c := mustGetCircle(id)
+	checkEqStr(t, statusFinished, c.Status, "circle should finish once the last recipient is expelled")
+
+	// Each honest member gets their round-4 contribution refunded.
+	checkEqInt(t, 5000, bal(taddr("alice")), "alice: 4000 pot + 1000 round-4 refund")
+	checkEqInt(t, 5000, bal(taddr("bob")), "bob: 4000 pot + 1000 round-4 refund")
+	checkEqInt(t, 5000, bal(taddr("carol")), "carol: 4000 pot + 1000 round-4 refund")
+	checkEqInt(t, 0, bal(taddr("dave")), "dave should end with zero balance")
+}
+
+// AUDIT-3 (exported pointer to mutable state — official Gno review guide
+// #3): GetCircle returns a pointer to the stored Circle. Mutating the
+// returned value must NOT change realm state.
+func TestAuditGetCircleReturnsCopy(cur realm, t *testing.T) {
+	id := setupCircle(cur, t)
+	got := GetCircle(id)
+	check(t, got != nil, "GetCircle should find the circle")
+	got.Deposits[0] = 999999
+	got.Received[0] = true
+	got.Members[0] = taddr("erin")
+	stored := mustGetCircle(id)
+	checkEqInt(t, testDeposit, stored.Deposits[0], "mutating the returned copy must not change the stored deposit")
+	check(t, !stored.Received[0], "mutating the returned copy must not change stored Received")
+	check(t, stored.Members[0] == taddr("alice"), "mutating the returned copy must not change stored Members")
+}
+
+// AUDIT-4 (Render injection — official Gno review guide #10): a circle
+// name is user input rendered raw into Markdown. A name containing a
+// markdown link or a pipe must not inject a link or break the table.
+func TestAuditRenderEscapesName(cur realm, t *testing.T) {
+	resetTestState()
+	fundRealm(1000000000)
+	testing.SetRealm(testing.NewUserRealm(taddr("alice")))
+	send(testDeposit)
+	id := CreateCircle(cross(cur), "A|B [x](https://evil.example)", testContribution, testDeposit, testRoundLen, testMaxMembers)
+	clearSend()
+
+	detail := Render(strconv.Itoa(id))
+	check(t, !strings.Contains(detail, "[x](https://evil.example)"), "render must not emit the injected link raw")
+	check(t, strings.Contains(detail, "A\\|B"), "render must escape the pipe in the name")
+
+	// A name with a control character (newline) is rejected at creation.
+	send(testDeposit)
+	mustPanicMsg(t, cur, "name must be", func(cur realm) {
+		CreateCircle(cur, "Bad\nName", testContribution, testDeposit, testRoundLen, testMaxMembers)
+	})
+	clearSend()
+}
+
+// AUDIT-5 (integer overflow defense): an absurd contribution must be
+// rejected, so pot = members x contribution can never overflow int64.
+func TestAuditContributionCap(cur realm, t *testing.T) {
+	resetTestState()
+	fundRealm(1000000000)
+	testing.SetRealm(testing.NewUserRealm(taddr("alice")))
+	send(testDeposit)
+	mustPanicMsg(t, cur, "too large", func(cur realm) {
+		CreateCircle(cur, "Huge", int64(1)<<62, testDeposit, testRoundLen, testMaxMembers)
+	})
+	clearSend()
 }

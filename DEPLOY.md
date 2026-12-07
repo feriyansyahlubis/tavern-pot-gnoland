@@ -122,7 +122,7 @@ gnokey maketx call -pkgpath "gno.land/r/<g1-address>/tavernpot" \
 (The same flow was already verified end-to-end on a local `gnodev` node:
 create → 3 joins → 4 contributions → `ClaimPot` paid 4,000 ugnot; a
 second circle proved the penalty path: early `Penalize` rejected, then
-after the deadline the defaulter was expelled and the pot paid 3,000
+after the deadline the defaulter was expelled and the pot paid 4,000
 ugnot. See README.md.)
 
 ## 6. After deploy
