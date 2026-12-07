@@ -4,7 +4,12 @@
 **Commit yang diverifikasi:** `efffd3f` (commit top-3, 7 Des 2026) + commit
 perbaikan `web/app.js` §6 (di-push bersama pembaruan dokumen ini).
 
-## 1. Unit tests — 12/12 PASS
+## 1. Unit tests — 17/17 PASS (post-audit-patch, 7 Des 2026 ~11:10 WIB)
+
+> **Catatan pasca-patch:** angka 12/12 di bawah ini adalah hasil run
+> SEBELUM patch audit (`1bcf443`). Setelah patch, suite bertambah 5 test
+> audit dan semuanya hijau — lihat §1b. Angka 12/12 di §1 sengaja tidak
+> diubah (catatan historis run itu).
 
 ```bash
 export GNOROOT="$HOME/workspace/garapan-rekomendasi/dorahacks/gnome-tavern/build/_scratch/gno-src"
@@ -31,6 +36,24 @@ Satu kegagalan sementara selama pengembangan (`TestPenalizeGuards` mengharapkan
 "already settled" untuk penalize kedua atas anggota yang sudah di-expel) adalah
 **ekspektasi test yang salah, bukan bug realm**: anggota yang di-expel lebih dulu
 ditolak sebagai "not an active member" — test diperbaiki, realm tidak diubah.
+
+### 1b. Post-audit-patch run (7 Des 2026 ~11:10 WIB, commit `1bcf443`)
+
+Patch audit (AUDIT-1..5) + `gno fmt -w` — suite bertambah 5 test baru,
+semuanya hijau; `gno lint` bersih:
+
+| Test | Covers |
+|---|---|
+| `TestAuditExpelledPotCoversDefault` | seized deposits cover the defaulter's contribution — pot stays 4,000 ugnot |
+| `TestAuditFinalRoundDefaultRefunds` | final-round recipient default refunds honest members' fresh contributions |
+| `TestAuditGetCircleReturnsCopy` | `GetCircle()` returns a deep copy, not stored state |
+| `TestAuditRenderEscapesName` | Render escapes Markdown/control characters in names |
+| `TestAuditContributionCap` | contribution capped at 1e12 ugnot (no int64 overflow) |
+
+Result: **17/17 PASS** (`ok . 2.27s`, `-v` count 17 × `--- PASS`, 0 fail).
+**E2E `gnodev` pasca-patch BELUM diulang** — jalankan sebelum deploy testnet
+(DEPLOY.md §3–5); E2E pra-patch ada di §4 di bawah dan tetap valid untuk
+kode sebelum patch saja.
 
 ## 2. Lint & format — bersih
 

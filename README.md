@@ -94,7 +94,7 @@ VERIFICATION.md         test/lint/e2e evidence + what is still unverified
 
 ## Verification (7 Dec 2026)
 
-**Unit tests — 12/12 pass** (`gno test ./...`, Gno v1.8.1, `gno lint` clean):
+**Unit tests — 17/17 pass** (`gno test ./...`, Gno v1.8.1, `gno lint` clean):
 
 | Test | Covers |
 |---|---|
@@ -141,7 +141,7 @@ proven to work from this machine.
 
 | Criterion (weight) | How Tavern Pot answers it |
 |---|---|
-| Technical quality (40%) | Small auditable realm (one file); 12/12 tests covering every money path incl. penalty/expulsion; e2e on a real node with exact payouts (4,000 / 4,000 ugnot); OriginSend + direct-user-call payment security; read-only views so other realms can compose on top. |
+| Technical quality (40%) | Small auditable realm (one file); 17/17 tests covering every money path incl. penalty/expulsion + 5 audit-fix tests (seized-deposit coverage, final-round refunds, GetCircle copy, Render escaping, contribution cap); e2e on a real node with exact payouts (4,000 / 4,000 ugnot); OriginSend + direct-user-call payment security; read-only views so other realms can compose on top. |
 | User appeal (20%) | Arisan is understood in one sentence; gnoweb Render with pot/deadline/member tables + static web frontend with a command builder. |
 | Creativity (20%) | Rotating savings circle — no other entry in this hackathon touches it (the field is boards, escrow clones, prediction markets, and games); real social finance, not a demo toy. |
 | Documentation & demo (20%) | README + DEPLOY.md + DEMO.md (12-shot script) + VERIFICATION.md; demo video pending deploy (human step). |
