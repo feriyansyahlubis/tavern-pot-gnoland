@@ -180,3 +180,43 @@ repo di-clone segar ke `/tmp/tavern-clean` (HEAD `efffd3f`, working tree bersih)
   testnet dari faucet (hCaptcha, langkah manusia, DEPLOY.md §2). Tanpa itu
   tidak ada yang bisa di-submit ke DoraHacks; repo + verifikasi lokal sudah
   siap.
+
+## 7. E2E pasca-patch di gnodev lokal (7 Des 2026, commit `a42876a`)
+
+**Hasil: ALL PASS (exit 0).** Metode: skrip `/tmp/tavern-e2e/e2e.sh`
+(log `/tmp/tavern-e2e/e2e.log`; skrip + log tidak di-commit — keduanya di
+`/tmp` dan akan hilang saat VM restart), gnodev local v1.8.1, 4 kunci lokal
+sementara (GNOHOME terpisah di `/tmp`, saldo 1.000.000.000 ugnot tiap akun —
+bukan keybase default, bukan kunci deployer). Realm ter-deploy otomatis oleh
+gnodev dari direktori realm — `maketx addpkg` TIDAK diperlukan (mengembalikan
+"package already exists").
+
+- `gno test ./... -v` diulang di sesi ini: **17/17 PASS** (`ok . 4.38s`–`6.10s`,
+  17 × `--- PASS`, 0 fail); `gno fmt -diff` bersih; `gno lint` bersih.
+  `node --check web/app.js` OK (web tidak disentuh patch audit).
+- **Circle 1 "Arisan Warung"** (1000/1000, round 1200 blok, 4 anggota) —
+  siklus penuh 4 ronde: tiap ronde `PotAmount` = 4000, `ClaimPot` membayar
+  tepat 4000 ugnot (total kumulatif di Render: 4000/8000/12000/16000),
+  `CurrentRecipient` berotasi sesuai urutan join, `RoundDeadline(1)` = 1211.
+  Setelah ronde 4 selesai: `WithdrawDeposit` mengembalikan 1000 ugnot ke
+  tiap anggota — terbukti dari event transfer 1000 ugnot di log TX_RESULT
+  gnodev (saldo mentah tiap akun turun ~4000–4500 karena biaya storage
+  100 ugnot/byte per tx — BUKAN bug refund).
+- **Circle 2 "Penalty Test"** (1000/1000, round 10 blok) — `Penalize` dini
+  DITOLAK (*"round deadline has not passed yet"*); 3/4 kontribusi, 1 default;
+  setelah deadline (height 86 > 83) `Penalize` berhasil;
+  `BlocksRemaining(2)` = 0 (clamp benar); `ClaimPot` membayar **4000 ugnot**
+  — **AUDIT-1 TERKONFIRMASI on-chain** (deposit yang disita menutup
+  kontribusi defaulter; pra-patch membayar 3000). Tabel anggota di Render
+  menampilkan defaulter: Deposit left 0, Defaults 1, Active false.
+- gnoweb lokal (`:8889/r/tavernpot`) me-render kedua circle; detail `:1`/`:2`
+  menampilkan total pot yang benar.
+- Catatan harness (untuk re-run berikutnya): blok kosong gnodev berjalan jauh
+  lebih lambat dari 1 dtk — deadline dilewati dengan mengirim tx dummy
+  1 ugnot (tiap tx menaikkan height 2); query `vm/qeval` memakai format data
+  `<pkgpath>.<expr>` (bukan newline); `PotAmount` adalah pot NOMINAL
+  (anggota aktif × kontribusi) — 4000 sejak aktivasi itu benar, bukan jumlah
+  yang sudah terkumpul.
+- Yang masih tertahan: **deploy ke Onyx + validasi live** — butuh 100 GNOT
+  testnet dari faucet (hCaptcha, langkah manusia, DEPLOY.md §2). Tanpa itu
+  tidak ada yang bisa di-submit; repo + verifikasi lokal sudah siap.
