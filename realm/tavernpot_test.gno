@@ -27,11 +27,11 @@ const (
 // ---------------------------------------------------------------------------
 
 func taddr(name string) address {
-	return chain.PackageAddress("gno.land/r/tavernpot/test/" + name)
+	return chain.PackageAddress("gno.land/r/g18lcvf9fh0f2mt2pyh5vzfk3uetvy3st944u6v6/tavernpot/test/" + name)
 }
 
 func realmAddr() address {
-	return chain.PackageAddress("gno.land/r/tavernpot")
+	return chain.PackageAddress("gno.land/r/g18lcvf9fh0f2mt2pyh5vzfk3uetvy3st944u6v6/tavernpot")
 }
 
 func resetTestState() {

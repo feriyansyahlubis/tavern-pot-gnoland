@@ -75,8 +75,8 @@ send envelope.
 
 ```
 realm/                  the Gno realm (551+ lines) + tests (530+ lines)
-  gnomod.toml           module = "gno.land/r/tavernpot"
-                        (updated to gno.land/r/<deployer>/tavernpot at deploy)
+  gnomod.toml           module = "gno.land/r/g18lcvf9fh0f2mt2pyh5vzfk3uetvy3st944u6v6/tavernpot"
+                        (deployer namespace, set at deploy 7 Dec 2026)
   tavernpot.gno         the realm
   tavernpot_test.gno    12 tests, stdlib-only (no external gno.land deps)
 web/                    static frontend (no build step, no backend, no keys)
@@ -123,17 +123,26 @@ circle with a 10-block round: early `Penalize` correctly rejected
 `ClaimPot` paid **4,000 ugnot**. gnoweb renders the circle list and the
 per-circle detail page (`/r/<addr>/tavernpot:1`).
 
-**Testnet deploy:** pending — the deployer address needs Onyx testnet GNOT
-from `faucet.gno.land` (hCaptcha, human step). See [DEPLOY.md](DEPLOY.md)
-for the exact commands and the RPC-connectivity workaround that is already
-proven to work from this machine.
+**Testnet deploy — ✅ LIVE 7 Dec 2026 ~13:06 WIB:** realm deployed to Onyx-1 at
+`gno.land/r/g18lcvf9fh0f2mt2pyh5vzfk3uetvy3st944u6v6/tavernpot`
+(tx `BBF7726E…F37FB8C`, height 1683042; gas used 65,839,283 — the 40M
+gas-wanted in the original DEPLOY.md was too low, corrected to 80M with
+100,000 ugnot fee, see DEPLOY.md §4). Smoke test on the live chain:
+`CreateCircle` "Arisan Warung" → circle #1 (tx `4A81B4B7…2404E3`,
+height 1683061), visible in the on-chain `Render` table and on gnoweb.
+`gno test` 17/17 still green after the module rename (two hardcoded
+realm paths in the test helpers were updated to the deployer namespace).
+See [DEPLOY.md](DEPLOY.md) for the exact commands and the
+RPC-connectivity workaround that is already proven to work from this machine.
 
 ## Live deployment
 
-- **Testnet:** _pending faucet_ — see [DEPLOY.md](DEPLOY.md)
-- **gnoweb (after deploy):** `https://latest.testnets.gno.land/r/<deployer>/tavernpot`
+- **gnoweb (live):** https://latest.testnets.gno.land/r/g18lcvf9fh0f2mt2pyh5vzfk3uetvy3st944u6v6/tavernpot
+- **Realm:** `gno.land/r/g18lcvf9fh0f2mt2pyh5vzfk3uetvy3st944u6v6/tavernpot`
+- **Deploy tx:** `BBF7726EBC85E2C4C7B8E6065CFA529AD088AEBE0CD491E098E326894F37FB8C` (height 1683042, gas used 65,839,283)
+- **Smoke test (live):** `CreateCircle` "Arisan Warung" → circle #1, 1000 ugnot, 1/4 members, status forming — tx `4A81B4B75A6C89AB2A09798DF011FC0ED6020D714E1EB318FBD64857DA2404E3` (height 1683061). Render on-chain + gnoweb shows the circle table.
 - **Web frontend (after deploy):** open `web/index.html` with
-  `?realm=gno.land/r/<deployer>/tavernpot` — it reads the live realm via the
+  `?realm=gno.land/r/g18lcvf9fh0f2mt2pyh5vzfk3uetvy3st944u6v6/tavernpot` — it reads the live realm via the
   public Onyx RPC and builds the exact `gnokey` command for each action.
   (Not yet validated against a live chain — see [VERIFICATION.md](VERIFICATION.md) §4.)
 

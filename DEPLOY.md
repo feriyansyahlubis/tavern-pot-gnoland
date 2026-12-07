@@ -91,9 +91,19 @@ gno test ./...   # must stay green after the rename
 cd realm
 gnokey maketx addpkg \
   -pkgpath "gno.land/r/<g1-address>/tavernpot" -pkgdir . \
-  -gas-fee 5000ugnot -gas-wanted 40000000 \
+  -gas-fee 100000ugnot -gas-wanted 80000000 \
   -chainid onyx-1 -remote http://127.0.0.1:26657 deploy
 ```
+
+> **Corrected 7 Dec 2026 (live deploy):** the original values
+> (`-gas-fee 5000ugnot -gas-wanted 40000000`) FAILED twice — first
+> `out of gas` (gas used 65,839,273 > 40M wanted; suggested 69,131,237),
+> then `insufficient fee` (chain requires 1ugnot/1000gas, so 80M wanted
+> needs ≥80,000ugnot fee). Working values above: gas used 65,839,283,
+> tx `BBF7726E…F37FB8C` at height 1683042. Also note: the two test
+> helpers in `tavernpot_test.gno` (`taddr`, `realmAddr`) hardcode the
+> realm path — they must be updated to the deployer namespace or
+> `gno test` fails after the §3 rename (fixed at deploy time).
 
 Notes (learned from other builders' reports, confirmed in the docs):
 - Fee **must** be in `ugnot`, not `gnot` (a `gnot` fee is compared against
